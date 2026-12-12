@@ -31,15 +31,11 @@ flowchart TB
 
 Проверки: `console:lint` (format + TypeScript AST boundary rules), `console:bundle-check`, `console:security`, Vitest и real Keycloak/Core browser integration. GitLab Gitleaks сканирует history с redact. Ни исходники, ни audit data не отправляются внешним AI/security services.
 
-## Известное временное исключение зависимостей
+## Проверка зависимостей
 
-Production dependency audit: обязательный `npm audit --omit=dev --audit-level=high`, без исключений.
+GitLab проверяет весь lockfile и отдельно production-зависимости. High и critical блокируют pipeline. Spartan NG используется через `@spartan-ng/brain` и компоненты из `libs/ui`. Генератор `@spartan-ng/cli` исключён из install graph после истечения временного исключения для его Zod 3.
 
-В полном dev tree Spartan CLI 1.9.0 требует Zod 3.25.x. Advisory [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) исправлен в Zod 4.6.6, несовместимом с API генератора. Это локальный build-time generator, который не обрабатывает package/API input и не входит в runtime bundle. Замена на Zod 4 через override без совместимости была бы некорректной.
-
-`scripts/console-security.mjs` допускает **только** этот advisory в `node_modules/@spartan-ng/cli/node_modules/zod` и обусловленную им запись CLI, только dev-only nodes, до **18 ноября 2026**. Новые high/critical, production exposure, иной nested path или истечение срока останавливают gate. Moderate tooling advisories остаются видимыми в измеренном baseline; breaking major upgrades всего workspace не выполняются ради зелёного audit.
-
-Пересмотреть исключение после upstream исправления CLI. Это не `allow_failure`, не глобальное подавление Zod и не утверждение, что весь dependency tree свободен от уязвимостей.
+В lockfile закреплены `cross-spawn` 7.1.1 и `tar` 8.0.2 для инструментов сборки. Обе версии проверяются на Node 22 через штатную сборку образа Web. Исключения для этих пакетов отсутствуют.
 
 ## Test infrastructure
 

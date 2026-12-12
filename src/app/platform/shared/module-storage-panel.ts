@@ -35,7 +35,15 @@ import { UI, ICONS } from './ui';
       @if (data.allocation; as allocation) {
         <dl class="detail-list">
           <dt>Хранилище</dt>
-          <dd>SQLite · {{ allocation.maximum_bytes / 1048576 }} МиБ</dd>
+          <dd>
+            @if (allocation.engine === 'postgresql') {
+              PostgreSQL · закрытый UNIX-сокет
+            } @else {
+              SQLite · {{ allocation.maximum_bytes / 1048576 }} МиБ
+            }
+          </dd>
+          <dt>Привязка данных</dt>
+          <dd class="font-mono text-xs">{{ allocation.epoch_id }}</dd>
           <dt>Версия схемы</dt>
           <dd>{{ allocation.data_schema_version }}</dd>
           <dt>Ревизия</dt>

@@ -359,6 +359,7 @@ export interface ModuleDataBackup {
 }
 export interface ModuleStorageView extends Page<ModuleDataBackup> {
   allocation: {
+    engine?: 'sqlite' | 'postgresql';
     installation_id: UUID;
     host_id: UUID;
     epoch_id: UUID;

@@ -3665,7 +3665,8 @@
               "offline-small-v1",
               "offline-medium-v1",
               "module-api-private-v1",
-              "module-api-stateful-v1"
+              "module-api-stateful-v1",
+              "module-api-postgres-v1"
             ],
             "title": "Profile",
             "type": "string"

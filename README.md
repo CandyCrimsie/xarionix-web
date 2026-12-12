@@ -132,3 +132,5 @@ These checks do not send requests to Yandex or mutate the development API.
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+Для совместной установки с Core и optional ERP используйте соседний workspace `xarionix-deploy`: `./xarionix init && ./xarionix up`. `deploy/web/Dockerfile` собирает один production Angular entry point; публичный `console-config.json` генерируется отдельно и не содержит credentials. Самостоятельные `npm start`, production/legacy builds и существующие тесты сохраняются.

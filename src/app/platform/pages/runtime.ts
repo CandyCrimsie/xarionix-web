@@ -149,7 +149,10 @@ interface RuntimeDetail {
           ><button hlmTabsTrigger="health">Здоровье</button
           ><button hlmTabsTrigger="jobs">Задания</button
           ><button hlmTabsTrigger="security">Безопасность</button>
-          @if (runtime()?.profile === 'module-api-stateful-v1') {
+          @if (
+            runtime()?.profile === 'module-api-stateful-v1' ||
+            runtime()?.profile === 'module-api-postgres-v1'
+          ) {
             <button hlmTabsTrigger="data">Данные</button>
           }
         </hlm-tabs-list>
@@ -232,7 +235,7 @@ interface RuntimeDetail {
         </div>
         <div hlmTabsContent="data">
           @if (runtime(); as r) {
-            @if (r.profile === 'module-api-stateful-v1') {
+            @if (r.profile === 'module-api-stateful-v1' || r.profile === 'module-api-postgres-v1') {
               <app-module-storage
                 [installationId]="id"
                 [runtime]="r"
@@ -401,7 +404,9 @@ export class RuntimePage {
       .data()
       .items.filter((h) => h.status === 'active')
       .map((h) => ({ value: h.id, label: h.name }));
-    const stateful = this.runtime()?.profile === 'module-api-stateful-v1';
+    const stateful = ['module-api-stateful-v1', 'module-api-postgres-v1'].includes(
+      this.runtime()?.profile ?? '',
+    );
     const storageFields: FormField[] = stateful
       ? [
           {
@@ -450,6 +455,7 @@ export class RuntimePage {
             { value: 'offline-medium-v1', label: 'Medium · 512 МиБ / 1 CPU' },
             { value: 'module-api-private-v1', label: 'API · 256 МиБ · без сети' },
             { value: 'module-api-stateful-v1', label: 'API + SQLite · 64 МиБ данных' },
+            { value: 'module-api-postgres-v1', label: 'API + PostgreSQL · закрытый сокет' },
           ],
         },
         ...storageFields,

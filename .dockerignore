@@ -19,3 +19,5 @@ coverage
 **/__pycache__
 
 .console-erp
+
+.npm
