@@ -1,5 +1,8 @@
 ## Sprint 6B — единый Web
 
+Sprint 6C.1 добавляет [динамическую навигацию](docs/module-ui-navigation.md)
+и [декларативный renderer](docs/module-ui-renderer.md) для подписанных модулей Core.
+
 Основной `npm start` / `npm run build` использует одну OIDC-оболочку Xarionix.
 Администрирование встроено в `/admin`; отдельный порт Console не требуется.
 Карта и адреса подключаются к той же Keycloak session через opt-in verified ERP

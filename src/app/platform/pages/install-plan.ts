@@ -73,6 +73,16 @@ import { Report } from '../shared/report';
           <div class="mt-4"><console-report [value]="p.plan.dependency_graph" /></div>
         </section>
       </div>
+      @if (p.plan.module_ui; as ui) {
+        <section class="panel mt-5">
+          <h2>Изменения интерфейса модуля</h2>
+          <p class="mt-2 text-xs text-muted-foreground">
+            Точная версия интерфейса входит в digest этого плана.
+          </p>
+          <p class="mt-2 break-all font-mono text-xs">{{ ui.sha256 ?? 'Интерфейс не объявлен' }}</p>
+          <div class="mt-3"><console-report [value]="ui.changes" /></div>
+        </section>
+      }
       <section class="panel mt-5">
         <h2>Проверки и ограничения</h2>
         <p class="mt-3 text-sm">

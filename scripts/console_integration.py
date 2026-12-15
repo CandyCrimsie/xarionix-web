@@ -46,6 +46,10 @@ def run(command, *, env=None, timeout=900, describe_failure=None):
             if describe_failure
             else Path(command[0]).name
         )
+        if command[:2] == ["docker", "compose"] and "trusted-executor" in command:
+            phase = "trusted-executor apply"
+        elif command[:2] in (["docker", "build"], ["docker", "image"], ["docker", "info"]):
+            phase = "docker " + command[1]
         raise RuntimeError(
             f"Test infrastructure command failed: {phase} (exit {result.returncode})"
         )
@@ -183,6 +187,7 @@ def main():
         help="Keep the isolated test stack until Ctrl-C, not production data",
     )
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--module-ui", action="store_true", help="Run the real PostgreSQL module browser scenario")
     parser.add_argument("--erp", type=Path, help="Reviewed ERP checkout with the opt-in OIDC bridge")
     parser.add_argument(
         "--runtime-socket",
@@ -190,6 +195,8 @@ def main():
         help="An explicitly selected EMPTY dedicated rootless daemon; never the Core-stack daemon",
     )
     args = parser.parse_args()
+    if args.module_ui and (not args.runtime_socket or args.smoke or args.keep):
+        parser.error("--module-ui requires --runtime-socket and an unattended full scenario")
     core = args.core.resolve()
     if not (core / "app/main.py").is_file():
         raise RuntimeError("Provide a real xarionix-core checkout with --core")
@@ -199,9 +206,10 @@ def main():
     import yaml
     from psycopg import sql
     from runtime_helpers import runtime_package
+    from scripts.ci import compose_failure_kind
+    from scripts.deployment_agent.engine import EngineFailure
 
     from scripts import setup
-    from scripts.ci import compose_failure_kind
 
     run(["docker", "info", "--format", "{{.ServerVersion}}"])
     runtime_info = None
@@ -307,6 +315,13 @@ def main():
             ],
         }
     )
+    gateway_secret = secrets.token_hex(32)
+    if args.module_ui:
+        gateway_client = copy.deepcopy(realm_data["clients"][-1])
+        gateway_client.update(clientId="console-gateway", secret=gateway_secret)
+        gateway_client["protocolMappers"][0]["config"]["included.custom.audience"] = "xarionix-core-gateway"
+        gateway_client["protocolMappers"][1]["config"]["claim.value"] = "gateway"
+        realm_data["clients"].append(gateway_client)
     realm_path = folder / "realm.json"
     write(realm_path, json.dumps(realm_data), 0o644)
     for name in ("postgres", "keycloak-postgres"):
@@ -370,6 +385,7 @@ def main():
     preview = None
     browser = None
     agent = None
+    ui_fixture = None
     host_id = str(uuid.uuid4())
     hello_image = "xarionix-console-hello-test:" + project
     try:
@@ -503,6 +519,18 @@ def main():
             )
             identity.raise_for_status()
             subject = identity.json()["id"]
+            if args.module_ui:
+                clients = client.get(
+                    config["OIDC_ISSUER"].replace("/realms/", "/admin/realms/") + "/clients",
+                    headers=headers, params={"clientId": "console-gateway"},
+                )
+                clients.raise_for_status()
+                gateway_user = client.get(
+                    config["KEYCLOAK_PUBLIC_URL"] + "/admin/realms/xarionix/clients/"
+                    + clients.json()[0]["id"] + "/service-account-user", headers=headers,
+                )
+                gateway_user.raise_for_status()
+                gateway_subject = gateway_user.json()["id"]
         deployment = {
             "id": host_id,
             "name": "Console isolated test host",
@@ -530,6 +558,14 @@ def main():
             "nativeRuntime": bool(runtime_info),
             "erp": {"company_id": erp.company, "user_id": erp.user} if erp else None,
         }
+        if args.module_ui:
+            from console_module_ui import ModuleUIFixture
+
+            ui_fixture = ModuleUIFixture(core, folder, args.runtime_socket, runtime_info["ID"], host_id, run)
+            state["moduleUI"] = ui_fixture.prepare(platform, ROOT / "dist/xarionix-web/browser")
+            state["moduleUI"]["gateway"] = {
+                "issuer": config["OIDC_ISSUER"], "subject": gateway_subject, "client_id": "console-gateway",
+            }
         (folder / "operator").mkdir()
         state_file = folder / "state.json"
         write(state_file, json.dumps(state))
@@ -566,6 +602,7 @@ def main():
                     "test",
                     "--config",
                     "projects/xarionix-console/e2e/playwright.config.ts",
+                    *(["--grep", "native module UI"] if args.module_ui else []),
                     *(["--grep", "smoke"] if args.smoke else []),
                 ],
                 cwd=ROOT,
@@ -589,7 +626,7 @@ def main():
                         raise RuntimeError(
                             "Native test agent unavailable or already started"
                         )
-                    environment = os.environ | {
+                    environment = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ} | {
                         "PYTHONPATH": str(core),
                         "XARIONIX_DEPLOYMENT_CORE_URL": config["PUBLIC_URL"],
                         "XARIONIX_DEPLOYMENT_ISSUER": config["OIDC_ISSUER"],
@@ -603,6 +640,8 @@ def main():
                         ),
                         "XARIONIX_DEPLOYMENT_ISOLATED_HTTP": "true",
                     }
+                    if ui_fixture:
+                        environment["XARIONIX_DEPLOYMENT_POSTGRES_IMAGE"] = ui_fixture.postgres_image
                     agent = subprocess.Popen(
                         [sys.executable, "-m", "scripts.deployment_agent"],
                         cwd=core,
@@ -610,6 +649,8 @@ def main():
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                     )
+                    if ui_fixture:
+                        ui_fixture.start_gateway(config, gateway_secret)
                     write(message.with_suffix(".done"), "started")
                     continue
                 plan_id = str(uuid.UUID(value["plan_id"]))
@@ -639,9 +680,15 @@ def main():
             raise RuntimeError(
                 "Console browser integration tests failed; inspect the sanitized JUnit report"
             )
+        if args.module_ui:
+            shutil.copyfile(ROOT / "reports/console-e2e.xml", ROOT / "reports/console-module-ui-e2e.xml")
+        if ui_fixture:
+            ui_fixture.verify_build()
         print("Real Console browser integration passed", flush=True)
     finally:
         cleanup_failed = False
+        if ui_fixture:
+            ui_fixture.stop_gateway()
         if erp:
             erp.close()
         if agent:
@@ -675,6 +722,11 @@ def main():
                             "/containers/" + row["Id"], params={"force": "true"}
                         ).raise_for_status()
             except (httpx.HTTPError, OSError, ValueError):
+                cleanup_failed = True
+        if ui_fixture and not cleanup_failed:
+            try:
+                ui_fixture.cleanup()
+            except (EngineFailure, RuntimeError, OSError, ValueError):
                 cleanup_failed = True
         if browser and browser.poll() is None:
             browser.terminate()

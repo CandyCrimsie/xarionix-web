@@ -160,6 +160,18 @@ export interface Package {
   blob_integrity: string;
   created_at: string;
   verified_at: string;
+  module_ui?: {
+    schema_version: 1;
+    sha256: string;
+    groups: { id: string; title: { ru: string; en: string } }[];
+    navigation: {
+      id: string;
+      title: { ru: string; en: string };
+      page: string;
+      permission: string;
+    }[];
+    pages: { id: string; title: { ru: string; en: string }; type: string; permission: string }[];
+  } | null;
   dependency_report?: Record<string, unknown>;
 }
 export interface Manifest {
@@ -195,6 +207,8 @@ export interface Installation {
   previous_package_id: UUID | null;
   current_trust: boolean;
   runtime: Record<string, unknown>;
+  module_ui?: Package['module_ui'];
+  ui_state?: 'ready' | 'untrusted' | 'disabled' | 'runtime_unavailable';
 }
 export type InstallAction = 'install' | 'enable' | 'disable' | 'update' | 'uninstall' | 'rollback';
 export interface InstallPlanBody {
@@ -211,6 +225,11 @@ export interface InstallPlanBody {
   core_compatible: boolean;
   protocol_supported: boolean;
   permission_diff: Record<string, unknown>;
+  module_ui?: {
+    sha256: string | null;
+    previous_sha256: string | null;
+    changes: Record<string, unknown>;
+  };
   dependency_graph: Record<string, unknown>;
   blockers: string[];
   warnings: string[];

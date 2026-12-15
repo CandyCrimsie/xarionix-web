@@ -61,6 +61,13 @@ export class CoreApi {
   post<T>(path: string, body: unknown = {}) {
     return this.http.post<T>(this.url(path), body, { context: this.context() });
   }
+  postModuleUI<T>(path: string, body: unknown, revision: string) {
+    if (!/^[0-9a-f]{64}$/.test(revision)) throw new Error('Некорректная ревизия интерфейса');
+    return this.http.post<T>(this.url(path), body, {
+      context: this.context(),
+      headers: { 'X-Xarionix-UI-Revision': revision },
+    });
+  }
   patch<T>(path: string, body: unknown) {
     return this.http.patch<T>(this.url(path), body, { context: this.context() });
   }

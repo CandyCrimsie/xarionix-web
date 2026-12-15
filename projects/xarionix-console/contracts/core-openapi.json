@@ -39,6 +39,58 @@
         "title": "Acknowledgement",
         "type": "object"
       },
+      "Action": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "default": "none",
+            "enum": [
+              "none",
+              "required"
+            ],
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_success": {
+            "default": "refresh",
+            "enum": [
+              "refresh",
+              "stay"
+            ],
+            "title": "On Success",
+            "type": "string"
+          },
+          "operation": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Operation",
+            "type": "string"
+          },
+          "permission": {
+            "maxLength": 120,
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_.]*\\.[a-z][a-z0-9_]*$",
+            "title": "Permission",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "operation",
+          "permission"
+        ],
+        "title": "Action",
+        "type": "object"
+      },
       "AdminAssignment": {
         "additionalProperties": false,
         "properties": {
@@ -370,6 +422,38 @@
           "commands"
         ],
         "title": "CheckInView",
+        "type": "object"
+      },
+      "Column": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "number",
+              "boolean",
+              "date",
+              "status"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "type"
+        ],
+        "title": "Column",
         "type": "object"
       },
       "CommandCreate": {
@@ -943,6 +1027,148 @@
           "fence"
         ],
         "title": "Fence",
+        "type": "object"
+      },
+      "FormField": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "key": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "maximum": 512.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "options": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "boolean",
+              "select"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "type"
+        ],
+        "title": "FormField",
+        "type": "object"
+      },
+      "Group": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 81,
+            "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "order": {
+            "default": 500,
+            "maximum": 900.0,
+            "minimum": 100.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "Group",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1587,6 +1813,82 @@
         "title": "MemberView",
         "type": "object"
       },
+      "ModuleProjection": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "maxItems": 12,
+            "title": "Groups",
+            "type": "array"
+          },
+          "module_id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9_]{1,39}$",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "navigation": {
+            "items": {
+              "$ref": "#/components/schemas/Navigation"
+            },
+            "maxItems": 48,
+            "title": "Navigation",
+            "type": "array"
+          },
+          "package_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Package Sha256",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            },
+            "maxItems": 48,
+            "title": "Pages",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "maxItems": 8,
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "module_id",
+          "namespace",
+          "package_sha256",
+          "revision",
+          "groups",
+          "navigation",
+          "slots",
+          "pages"
+        ],
+        "title": "ModuleProjection",
+        "type": "object"
+      },
       "NamespacePut": {
         "additionalProperties": false,
         "properties": {
@@ -1606,6 +1908,65 @@
         "title": "NamespacePut",
         "type": "object"
       },
+      "Navigation": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "maxLength": 81,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "icon": {
+            "maxLength": 32,
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "order": {
+            "default": 500,
+            "maximum": 900.0,
+            "minimum": 100.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "page": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Page",
+            "type": "string"
+          },
+          "permission": {
+            "maxLength": 120,
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_.]*\\.[a-z][a-z0-9_]*$",
+            "title": "Permission",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon",
+          "page",
+          "permission"
+        ],
+        "title": "Navigation",
+        "type": "object"
+      },
       "OwnershipTransfer": {
         "additionalProperties": false,
         "properties": {
@@ -1619,6 +1980,153 @@
           "target_membership_id"
         ],
         "title": "OwnershipTransfer",
+        "type": "object"
+      },
+      "Page": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "maxItems": 8,
+            "title": "Actions",
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "maxItems": 16,
+            "title": "Columns",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details_page": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details Page"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FormField"
+            },
+            "maxItems": 24,
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "permission": {
+            "maxLength": 120,
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_.]*\\.[a-z][a-z0-9_]*$",
+            "title": "Permission",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "type": {
+            "enum": [
+              "table",
+              "details",
+              "form"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "permission",
+          "type"
+        ],
+        "title": "Page",
+        "type": "object"
+      },
+      "PageProjection": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "module_id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9_]{1,39}$",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "package_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Package Sha256",
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "module_id",
+          "namespace",
+          "package_sha256",
+          "revision",
+          "company_id",
+          "page"
+        ],
+        "title": "PageProjection",
         "type": "object"
       },
       "Page_AdminView_": {
@@ -3323,6 +3831,59 @@
         "title": "SettingsView",
         "type": "object"
       },
+      "Slot": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "maxLength": 32,
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "order": {
+            "default": 500,
+            "maximum": 900.0,
+            "minimum": 100.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "page": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Page",
+            "type": "string"
+          },
+          "permission": {
+            "maxLength": 120,
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_.]*\\.[a-z][a-z0-9_]*$",
+            "title": "Permission",
+            "type": "string"
+          },
+          "slot": {
+            "const": "core.module-workspace.actions",
+            "title": "Slot",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "title",
+          "icon",
+          "page",
+          "permission"
+        ],
+        "title": "Slot",
+        "type": "object"
+      },
       "StorageReport": {
         "additionalProperties": false,
         "properties": {
@@ -3385,6 +3946,53 @@
           "permissions"
         ],
         "title": "TemplateView",
+        "type": "object"
+      },
+      "Text": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "ru": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Ru",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ru",
+          "en"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "UIProjection": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleProjection"
+            },
+            "maxItems": 128,
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_id",
+          "modules"
+        ],
+        "title": "UIProjection",
         "type": "object"
       },
       "UserStatusPatch": {
@@ -4926,6 +5534,23 @@
               "title": "Operation Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Xarionix-UI-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Xarionix-Ui-Revision"
+            }
           }
         ],
         "requestBody": {
@@ -5434,6 +6059,124 @@
           }
         ],
         "summary": "Transfer Owner"
+      }
+    },
+    "/api/v1/companies/{company_id}/ui/modules/{module_id}/pages/{page_id}": {
+      "get": {
+        "operationId": "page_api_v1_companies__company_id__ui_modules__module_id__pages__page_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9-]{0,62}$",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9-]{0,62}$",
+              "title": "Page Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageProjection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Page",
+        "tags": [
+          "module-ui"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/ui/navigation": {
+      "get": {
+        "operationId": "navigation_api_v1_companies__company_id__ui_navigation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UIProjection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Navigation",
+        "tags": [
+          "module-ui"
+        ]
       }
     },
     "/api/v1/company-requests": {

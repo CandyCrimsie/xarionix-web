@@ -149,6 +149,40 @@ export class InstallationsPage {
           }
         </section>
       </div>
+      @if (i.module_ui; as ui) {
+        <section class="panel mt-5">
+          <h2>Интерфейс модуля</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            @switch (i.ui_state) {
+              @case ('ready') {
+                Доступен пользователям с разрешениями модуля.
+              }
+              @case ('untrusted') {
+                Недоступен, поскольку доверие к пакету отозвано.
+              }
+              @case ('disabled') {
+                Недоступен, пока установка выключена.
+              }
+              @case ('runtime_unavailable') {
+                Недоступен, пока runtime не готов.
+              }
+              @default {
+                Состояние интерфейса обновляется.
+              }
+            }
+          </p>
+          <dl class="detail-list mt-3">
+            <dt>Группы</dt>
+            <dd>{{ ui.groups.length }}</dd>
+            <dt>Пункты навигации</dt>
+            <dd>{{ ui.navigation.length }}</dd>
+            <dt>Страницы</dt>
+            <dd>{{ ui.pages.length }}</dd>
+            <dt>SHA-256 декларации</dt>
+            <dd class="break-all font-mono text-xs">{{ ui.sha256 }}</dd>
+          </dl>
+        </section>
+      }
       <section class="panel mt-5">
         <h2>История метаданных</h2>
         <console-table

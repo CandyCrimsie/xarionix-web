@@ -14,6 +14,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { Session } from './core/session';
 import { UI, ICONS } from './shared/ui';
 import { ActionDialogs } from './shared/actions';
+import { ModuleUIStore } from './module-ui/store';
 
 interface NavItem {
   label: string;
@@ -82,6 +83,65 @@ interface NavItem {
                 }
               </ul>
             </div>
+          }
+          <div hlmSidebarGroup>
+            <div hlmSidebarGroupLabel>Инфраструктура</div>
+            <ul hlmSidebarMenu>
+              <li hlmSidebarMenuItem>
+                <a
+                  hlmSidebarMenuButton
+                  routerLink="/addresses"
+                  routerLinkActive
+                  #mapActive="routerLinkActive"
+                  [isActive]="mapActive.isActive"
+                  tooltip="Карта и адреса"
+                  ><ng-icon name="lucideMapPin" /><span>Карта и адреса</span></a
+                >
+              </li>
+              @if (session.company()) {
+                @for (item of infrastructureItems(); track item.id) {
+                  <li hlmSidebarMenuItem>
+                    <a
+                      hlmSidebarMenuButton
+                      [routerLink]="item.path"
+                      [queryParams]="{ company: session.company()?.id }"
+                      routerLinkActive
+                      #active="routerLinkActive"
+                      [isActive]="active.isActive"
+                      [tooltip]="item.label"
+                    >
+                      <ng-icon [name]="item.icon" /><span>{{ item.label }}</span>
+                    </a>
+                  </li>
+                }
+              }
+            </ul>
+          </div>
+          @if (session.company()) {
+            @for (group of otherModuleGroups(); track group.id) {
+              <div hlmSidebarGroup>
+                @if (group.title) {
+                  <div hlmSidebarGroupLabel>{{ group.title }}</div>
+                }
+                <ul hlmSidebarMenu>
+                  @for (item of group.items; track item.id) {
+                    <li hlmSidebarMenuItem>
+                      <a
+                        hlmSidebarMenuButton
+                        [routerLink]="item.path"
+                        [queryParams]="{ company: session.company()?.id }"
+                        routerLinkActive
+                        #active="routerLinkActive"
+                        [isActive]="active.isActive"
+                        [tooltip]="item.label"
+                      >
+                        <ng-icon [name]="item.icon" /><span>{{ item.label }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
           }
           @if (session.admin() === 'allowed' || session.admin() === 'mfa') {
             <div hlmSidebarGroup>
@@ -188,12 +248,18 @@ interface NavItem {
 })
 export class Shell {
   readonly session = inject(Session);
+  readonly moduleUI = inject(ModuleUIStore);
+  readonly infrastructureItems = computed(
+    () => this.moduleUI.groups().find((group) => group.id === 'infrastructure')?.items ?? [],
+  );
+  readonly otherModuleGroups = computed(() =>
+    this.moduleUI.groups().filter((group) => group.id !== 'infrastructure'),
+  );
   readonly router = inject(Router);
   readonly dark = signal(document.documentElement.classList.contains('dark'));
   readonly main: NavItem[] = [
     { label: 'Обзор', path: '/dashboard', icon: 'lucideLayoutDashboard' },
     { label: 'Компании', path: '/companies', icon: 'lucideBuilding2' },
-    { label: 'Карта и адреса', path: '/addresses', icon: 'lucideMapPin' },
     { label: 'Модули', path: '/modules', icon: 'lucidePackage' },
     { label: 'Мои заявки', path: '/company-requests', icon: 'lucideClipboard' },
   ];

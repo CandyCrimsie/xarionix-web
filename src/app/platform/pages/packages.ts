@@ -127,6 +127,8 @@ export class PackagesPage {
             <dd class="font-mono text-xs break-all">{{ p.package_sha256 }}</dd>
             <dt>SHA-256 манифеста</dt>
             <dd class="font-mono text-xs break-all">{{ p.manifest_sha256 }}</dd>
+            <dt>Интерфейс модуля</dt>
+            <dd>{{ p.module_ui ? 'Декларативный V1' : 'Не объявлен' }}</dd>
           </dl>
         </section>
         <section class="panel">
@@ -150,6 +152,30 @@ export class PackagesPage {
           }
         </section>
       </div>
+      @if (p.module_ui; as ui) {
+        <section class="panel mt-5">
+          <h2>Подписанный интерфейс</h2>
+          <p class="mt-2 text-xs text-muted-foreground">
+            Описание не исполняется в админском предпросмотре.
+          </p>
+          <dl class="detail-list">
+            <dt>Версия схемы</dt>
+            <dd>{{ ui.schema_version }}</dd>
+            <dt>SHA-256 контракта</dt>
+            <dd class="break-all font-mono text-xs">{{ ui.sha256 }}</dd>
+            <dt>Группы / пункты / страницы</dt>
+            <dd>{{ ui.groups.length }} / {{ ui.navigation.length }} / {{ ui.pages.length }}</dd>
+          </dl>
+          <ul class="mt-3 space-y-2 text-sm">
+            @for (entry of ui.navigation; track entry.id) {
+              <li>
+                {{ entry.title.ru }} · {{ entry.page }}
+                <span class="font-mono text-xs text-muted-foreground">{{ entry.permission }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
     }
     @if (manifest(); as m) {
       <section class="panel mt-5">

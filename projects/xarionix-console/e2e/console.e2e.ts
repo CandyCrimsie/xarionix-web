@@ -17,6 +17,23 @@ interface State {
   operatorDirectory: string;
   platform: string;
   nativeRuntime: boolean;
+  moduleUI?: {
+    suffix: string;
+    publisher: string;
+    publicKey: string;
+    hash: string;
+    packages: Record<
+      string,
+      {
+        path: string;
+        id: string;
+        namespace: string;
+        sha: string;
+        permissions: string[];
+      }
+    >;
+    gateway: { issuer: string; subject: string; client_id: string };
+  };
   deployment: {
     id: string;
     name: string;
@@ -134,6 +151,312 @@ test('smoke: genuine Keycloak PKCE + OTP, profile, themes, no persisted JWT, log
   await expect(page).toHaveURL(/\/auth\/logged-out$/);
   await page.goto('/platform/packages');
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('native module UI uses a signed unknown package and a real private runtime', async ({
+  page,
+}) => {
+  test.skip(!state.moduleUI, 'Run the isolated native module UI scenario');
+  test.setTimeout(1_200_000);
+  const fixture = state.moduleUI!;
+  let token = '';
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/core-api/api/v1/'))
+      token = request.headers()['authorization'] ?? token;
+  });
+  await login(page);
+  expect(token.startsWith('Bearer ')).toBe(true);
+  const api = async (method: string, route: string, data?: unknown) => {
+    const result = await page.request.fetch(state.coreUrl + '/api/v1' + route, {
+      method,
+      headers: {
+        Authorization: token,
+        ...(Buffer.isBuffer(data) ? { 'Content-Type': 'application/octet-stream' } : {}),
+      },
+      ...(data === undefined ? {} : Buffer.isBuffer(data) ? { data } : { data }),
+    });
+    expect(result.ok(), `${method} ${route} returned HTTP ${result.status()}`).toBe(true);
+    return result.status() === 204 ? {} : result.json();
+  };
+  const signal = async (value: Record<string, unknown>, timeout = 90_000) => {
+    const file = path.join(state.operatorDirectory, randomUUID() + '.request.json');
+    fs.writeFileSync(file, JSON.stringify(value), { mode: 0o600 });
+    await expect
+      .poll(() => fs.existsSync(file.replace(/\.json$/, '.done')), { timeout })
+      .toBe(true);
+  };
+  const publisher = await api('POST', '/platform/package-publishers', {
+    publisher_id: fixture.publisher,
+    display_name: 'Подписанные примеры UI',
+  });
+  await api('POST', `/platform/package-publishers/${publisher.id}/keys`, {
+    key_id: 'test-key',
+    public_key: fixture.publicKey,
+  });
+  const business = fixture.packages['business'];
+  const infrastructure = fixture.packages['infrastructure'];
+  const apiOnly = fixture.packages['api-only'];
+  await api('PUT', `/platform/package-publishers/${publisher.id}/namespaces`, {
+    namespaces: [business.namespace, infrastructure.namespace, apiOnly.namespace],
+  });
+  const uploaded = await api('POST', '/platform/packages', fs.readFileSync(business.path));
+  expect(uploaded.package_sha256).toBe(business.sha);
+  const company = await api('POST', '/companies', {
+    name: 'Браузерный тест UI',
+    slug: 'signed-ui-' + fixture.suffix,
+  });
+  const prepare = async (action: string, generation: number, packageId = uploaded.id) =>
+    api('POST', '/platform/module-install-plans', {
+      action,
+      package_id: packageId,
+      expected_generation: generation,
+    });
+  const apply = async (plan: { id: string; digest: string }) => {
+    await api('POST', `/platform/module-install-plans/${plan.id}/approve`, { digest: plan.digest });
+    await signal({ plan_id: plan.id, digest: plan.digest });
+  };
+  const installation = async (moduleId = business.id) => {
+    const result = await api('GET', '/platform/module-installations?limit=100');
+    return result.items.find((item: { module_id: string }) => item.module_id === moduleId);
+  };
+  const planned = await prepare('install', 0);
+  expect(planned.plan.ready).toBe(true);
+  expect(planned.plan.module_ui.sha256).toBeTruthy();
+  await apply(planned);
+  let current = await installation();
+  expect(current).toBeTruthy();
+  await api('POST', '/platform/deployment-hosts', state.deployment);
+  await api(
+    'POST',
+    `/platform/deployment-hosts/${state.deployment.id}/gateway-identity`,
+    fixture.gateway,
+  );
+  await signal({ operation: 'start-agent' });
+  await expect
+    .poll(
+      async () => {
+        const hosts = await api('GET', '/platform/deployment-hosts?limit=100');
+        return hosts.items.find((item: { id: string }) => item.id === state.deployment.id)
+          ?.last_seen;
+      },
+      { timeout: 60_000 },
+    )
+    .toBeTruthy();
+  const deploy = async (operation: string, target = current) => {
+    const list = await api('GET', '/platform/runtime-deployments?limit=100');
+    const runtime = list.items.find(
+      (item: { installation_id: string }) => item.installation_id === target.id,
+    );
+    const plan = await api('POST', '/platform/deployment-plans', {
+      idempotency_key: randomUUID(),
+      installation_id: target.id,
+      host_id: state.deployment.id,
+      operation,
+      profile: 'module-api-postgres-v1',
+      expected_installation_generation: target.generation,
+      expected_deployment_generation: runtime?.generation ?? 0,
+    });
+    const job = await api('POST', `/platform/deployment-plans/${plan.id}/approve`, {
+      digest: plan.digest,
+    });
+    await expect
+      .poll(
+        async () => {
+          const jobs = await api('GET', `/platform/runtime-deployments/${target.id}/jobs`);
+          return jobs.items.find((item: { id: string }) => item.id === job.job_id)?.state;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe('succeeded');
+  };
+  await deploy('provision');
+  await deploy('start');
+  const enabled = await prepare('enable', current.generation);
+  expect(enabled.plan.ready).toBe(true);
+  await apply(enabled);
+  current = await installation();
+  await deploy('start');
+  const grantCompany = async (companyId: string, permissions = business.permissions) => {
+    const members = await api('GET', `/companies/${companyId}/members`);
+    const member = members.items.find(
+      (item: { user_id: string }) => item.user_id === state.users.admin.user_id,
+    );
+    expect(member).toBeTruthy();
+    const role = await api('POST', `/companies/${companyId}/roles`, {
+      name: 'Оператор UI',
+      code: 'ui_' + randomUUID().slice(0, 10),
+      permissions,
+    });
+    await api('POST', `/companies/${companyId}/members/${member.id}/roles`, { role_id: role.id });
+    return { member, role };
+  };
+  let grant = await grantCompany(company.id);
+  const companyGrants = [grant.role.id];
+  const catalog = await api('GET', `/companies/${company.id}/ui/navigation`);
+  expect(
+    catalog.modules.some((item: { module_id: string }) => item.module_id === business.id),
+  ).toBe(true);
+  await page.getByRole('link', { name: 'Компании', exact: true }).first().click();
+  await page.getByRole('link', { name: company.name, exact: true }).click();
+  await page.getByRole('link', { name: 'New record', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'New record' })).toBeVisible();
+  await page.locator('#module-field-name').fill('Проверка сохранения');
+  await response(
+    page,
+    'POST',
+    `/api/v1/companies/${company.id}/modules/${business.id}/operations/items-create`,
+    () => page.getByRole('button', { name: 'Create', exact: true }).click(),
+  );
+  await page.getByRole('link', { name: 'Records', exact: true }).click();
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Открыть' }).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Открыть' }).first().click();
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  const companyB = await api('POST', '/companies', {
+    name: 'Вторая компания UI',
+    slug: 'signed-b-' + fixture.suffix,
+  });
+  await grantCompany(companyB.id);
+  const secondCatalog = await api('GET', `/companies/${companyB.id}/ui/navigation`);
+  expect(
+    secondCatalog.modules.some((item: { module_id: string }) => item.module_id === business.id),
+  ).toBe(true);
+  await page.getByRole('link', { name: 'Компании', exact: true }).first().click();
+  await page.getByRole('link', { name: companyB.name, exact: true }).click();
+  await expect(page.getByRole('heading', { name: companyB.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New record', exact: true })).toHaveAttribute(
+    'href',
+    new RegExp(`company=${companyB.id}$`),
+  );
+  await page.getByRole('link', { name: 'New record', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'New record' })).toBeVisible();
+  await page.locator('#module-field-name').fill('Изолированная запись B');
+  await response(
+    page,
+    'POST',
+    `/api/v1/companies/${companyB.id}/modules/${business.id}/operations/items-create`,
+    () => page.getByRole('button', { name: 'Create', exact: true }).click(),
+  );
+  await page.getByRole('link', { name: 'Records', exact: true }).click();
+  await expect(page.getByText('Изолированная запись B')).toBeVisible();
+  await expect(page.getByText('Проверка сохранения')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Компании', exact: true }).first().click();
+  await page.getByRole('link', { name: company.name, exact: true }).click();
+  await expect(page.getByRole('heading', { name: company.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Records', exact: true })).toHaveAttribute(
+    'href',
+    new RegExp(`company=${company.id}$`),
+  );
+  await page.getByRole('link', { name: 'Records', exact: true }).click();
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  await expect(page.getByText('Изолированная запись B')).toHaveCount(0);
+  await deploy('restart');
+  await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  const upgraded = await api(
+    'POST',
+    '/platform/packages',
+    fs.readFileSync(fixture.packages['upgrade'].path),
+  );
+  expect(upgraded.package_sha256).toBe(fixture.packages['upgrade'].sha);
+  const update = await prepare('update', current.generation, upgraded.id);
+  expect(update.plan.module_ui.changes.pages.changed).toContain('records-' + fixture.suffix);
+  await apply(update);
+  current = await installation();
+  await deploy('upgrade');
+  await apply(await prepare('enable', current.generation, upgraded.id));
+  current = await installation();
+  await deploy('start');
+  grant = await grantCompany(company.id);
+  companyGrants.push(grant.role.id);
+  await expect(page.getByRole('heading', { name: /Records · 1\.1\.1/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  const rollback = await prepare('rollback', current.generation);
+  expect(rollback.plan.module_ui.changes.pages.changed).toContain('records-' + fixture.suffix);
+  await apply(rollback);
+  current = await installation();
+  await deploy('rollback');
+  await apply(await prepare('enable', current.generation));
+  current = await installation();
+  await deploy('start');
+  grant = await grantCompany(company.id);
+  companyGrants.push(grant.role.id);
+  await expect(page.getByRole('heading', { name: /Records · 1\.1\.0/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  const infraPackage = await api(
+    'POST',
+    '/platform/packages',
+    fs.readFileSync(infrastructure.path),
+  );
+  expect(infraPackage.package_sha256).toBe(infrastructure.sha);
+  await apply(await prepare('install', 0, infraPackage.id));
+  let infraInstallation = await installation(infrastructure.id);
+  expect(infraInstallation).toBeTruthy();
+  await deploy('provision', infraInstallation);
+  await deploy('start', infraInstallation);
+  await apply(await prepare('enable', infraInstallation.generation, infraPackage.id));
+  infraInstallation = await installation(infrastructure.id);
+  await deploy('start', infraInstallation);
+  await grantCompany(company.id, infrastructure.permissions);
+  await expect(page.getByRole('link', { name: 'Network devices', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByRole('link', { name: 'Add device', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Add device' })).toBeVisible();
+  await page.locator('#module-field-name').fill('Рабочее оборудование');
+  await response(
+    page,
+    'POST',
+    `/api/v1/companies/${company.id}/modules/${infrastructure.id}/operations/items-create`,
+    () => page.getByRole('button', { name: 'Create', exact: true }).click(),
+  );
+  await page.getByRole('link', { name: 'Network devices', exact: true }).click();
+  await expect(page.getByText('Рабочее оборудование')).toBeVisible();
+  const apiPackage = await api('POST', '/platform/packages', fs.readFileSync(apiOnly.path));
+  expect(apiPackage.package_sha256).toBe(apiOnly.sha);
+  await apply(await prepare('install', 0, apiPackage.id));
+  let apiInstallation = await installation(apiOnly.id);
+  expect(apiInstallation).toBeTruthy();
+  await deploy('provision', apiInstallation);
+  await deploy('start', apiInstallation);
+  await apply(await prepare('enable', apiInstallation.generation, apiPackage.id));
+  apiInstallation = await installation(apiOnly.id);
+  await deploy('start', apiInstallation);
+  await grantCompany(company.id, apiOnly.permissions);
+  const apiOnlyResponse = await api(
+    'POST',
+    `/companies/${company.id}/modules/${apiOnly.id}/operations/items-read`,
+    {},
+  );
+  expect(apiOnlyResponse.body.items).toEqual([]);
+  const finalCatalog = await api('GET', `/companies/${company.id}/ui/navigation`);
+  expect(
+    finalCatalog.modules.some(
+      (item: { module_id: string }) => item.module_id === infrastructure.id,
+    ),
+  ).toBe(true);
+  expect(
+    finalCatalog.modules.some((item: { module_id: string }) => item.module_id === apiOnly.id),
+  ).toBe(false);
+  const assignments = await api(
+    'GET',
+    `/companies/${company.id}/members/${grant.member.id}/roles?limit=100`,
+  );
+  for (const assigned of assignments.items) {
+    if (companyGrants.includes(assigned.id))
+      await api(
+        'DELETE',
+        `/companies/${company.id}/members/${grant.member.id}/roles/${assigned.id}`,
+      );
+  }
+  await expect(page.getByRole('link', { name: 'New record', exact: true })).toHaveCount(0, {
+    timeout: 60_000,
+  });
+  await expect(page.getByText('Проверка сохранения')).toHaveCount(0);
 });
 
 test('real company CRUD, employee, invitation, RBAC role and permission persistence', async ({

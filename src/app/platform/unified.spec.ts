@@ -11,6 +11,7 @@ import { Session } from './core/session';
 import { Auth } from './core/auth';
 import { routes } from './app.routes';
 import { Shell } from './shell';
+import { ModuleUIStore } from './module-ui/store';
 
 @Component({ template: '' })
 class EmptyPage {}
@@ -39,6 +40,7 @@ describe('Единая оболочка Xarionix и серверный дост�
         provideRouter([{ path: '**', component: EmptyPage }]),
         { provide: Session, useValue: session },
         { provide: Auth, useValue: session.auth },
+        { provide: ModuleUIStore, useValue: { groups: signal([]) } },
       ],
     });
   });

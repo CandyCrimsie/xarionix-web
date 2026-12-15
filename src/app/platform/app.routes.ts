@@ -117,6 +117,11 @@ export const routes: Routes = [
         loadComponent: () => import('./erp/map-page').then((m) => m.PlatformErpMapPage),
       },
       {
+        path: 'modules/:moduleId/pages/:pageId',
+        data: { title: 'Модуль' },
+        loadComponent: () => import('./module-ui/page').then((m) => m.ModulePageHost),
+      },
+      {
         path: 'modules/hello-business',
         data: { title: 'Деловые записи' },
         loadComponent: () => import('./pages/hello-business').then((m) => m.HelloBusinessPage),
