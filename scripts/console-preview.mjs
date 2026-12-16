@@ -39,7 +39,7 @@ const server = http.createServer((request, response) => {
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${issuer.origin}; frame-src ${issuer.origin}; img-src 'self' data: blob:; worker-src 'self'; font-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' ${issuer.origin}`,
+    `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${issuer.origin}; frame-src ${issuer.origin} ${config.customAssetOrigin ?? ''}; img-src 'self' data: blob:; worker-src 'self'; font-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' ${issuer.origin}`,
   );
   if (url.pathname.startsWith('/core-api/') || (erp && url.pathname.startsWith('/api/v1/'))) {
     const target = url.pathname.startsWith('/core-api/') ? core : erp;

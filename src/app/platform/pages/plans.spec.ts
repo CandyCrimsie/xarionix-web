@@ -44,6 +44,36 @@ describe('reviewed installation plan authority', () => {
       digest: plan.digest,
     });
   });
+  it('binds explicit active code consent to the displayed plan', () => {
+    const sha256 = 'e'.repeat(64);
+    const custom = {
+      ...plan,
+      plan: {
+        ...plan.plan,
+        custom_ui: {
+          sha256,
+          publisher: 'publisher',
+          asset_count: 3,
+          asset_bytes: 400,
+          operations: {},
+          changes: {},
+        },
+      },
+    };
+    page.live.value.set(custom);
+    page.approve(custom);
+    expect(TestBed.inject(Actions).current()).toBeNull();
+    page.accepted.set('b'.repeat(64));
+    page.approve(custom);
+    expect(TestBed.inject(Actions).current()).toBeNull();
+    page.accepted.set(plan.digest);
+    page.approve(custom);
+    TestBed.inject(Actions).current()!.execute({}).subscribe();
+    expect(api.post).toHaveBeenCalledWith(`/platform/module-install-plans/${plan.id}/approve`, {
+      digest: plan.digest,
+      custom_ui_sha256: sha256,
+    });
+  });
   it('does not approve an expired plan', () => {
     const expired = { ...plan, expires_at: new Date(now - 1).toISOString() };
     page.live.value.set(expired);

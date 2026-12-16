@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { navigationGroups, parseCatalog, workspaceSlots } from './model';
+import { mergeCatalog, navigationGroups, parseCatalog, workspaceSlots } from './model';
 import { actionResponse, detail, gatewayBody, rows } from './response';
 
 const company = '11111111-1111-4111-8111-111111111111';
@@ -122,5 +122,57 @@ describe('declarative module UI', () => {
       actionResponse({ company_id: company, items: [{ name: 'ok' }] }, company),
     ).not.toThrow();
     expect(() => actionResponse({ company_id: 'other' }, company)).toThrow();
+  });
+});
+
+describe('Mixed approved package', () => {
+  const ui = catalog().modules[0];
+  const custom = {
+    company_id: company,
+    modules: [
+      {
+        schema_version: 1,
+        runtime: 'isolated-web-v1',
+        bridge_version: 1,
+        namespace: ui.namespace,
+        module_id: ui.module_id,
+        package_sha256: ui.package_sha256,
+        revision: 'f'.repeat(64),
+        groups: [],
+        navigation: [{ ...ui.navigation[0], id: 'journal', page: 'journal', group: null }],
+        pages: [
+          {
+            id: 'journal',
+            title: ui.navigation[0].title,
+            permission: ui.navigation[0].permission,
+            operations: [{ id: 'items-read', effect: 'read', confirmation: null }],
+          },
+        ],
+      },
+    ],
+  };
+  it('keeps independent page revisions', () => {
+    const mixed = mergeCatalog(parseCatalog(catalog()), parseCatalog(custom, true));
+    expect(mixed.modules).toHaveLength(1);
+    expect(mixed.modules[0].customRevision).toBe('f'.repeat(64));
+    expect(mixed.modules[0].revision).toBe(ui.revision);
+    expect(mixed.modules[0].pages.at(-1)?.type).toBe('isolated-web-v1');
+  });
+  it('rejects unsigned extensions, slot confusion and mixed package generations', () => {
+    const row = custom.modules[0];
+    for (const override of [
+      { bridge_version: 2 },
+      { slots: [] },
+      { runtime: 'declarative-v1' },
+      { url: 'http://example.test' },
+      { package_sha256: '0'.repeat(64) },
+    ]) {
+      expect(() =>
+        mergeCatalog(
+          parseCatalog(catalog()),
+          parseCatalog({ ...custom, modules: [{ ...row, ...override }] }, true),
+        ),
+      ).toThrow();
+    }
   });
 });

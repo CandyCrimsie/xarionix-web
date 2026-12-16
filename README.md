@@ -1,3 +1,11 @@
+## Интерфейсы модулей 6C.2
+
+Обычные декларативные страницы работают без сайта ресурсов. Для запуска Angular-приложения издателя
+изучите [границы изоляции](docs/custom-ui-isolation.md), [настройку отдельного сайта](docs/custom-ui-deployment.md),
+[SDK](docs/module-frontend-sdk.md) и [сборку подписанного примера](docs/custom-ui-development.md).
+Проверки Chromium выполняются через `node scripts/custom-ui-isolation.mjs` и
+`node scripts/custom-bridge-browser.mjs`. Сквозная проверка с PostgreSQL требует отдельного rootless Linux.
+
 ## Sprint 6B — единый Web
 
 Sprint 6C.1 добавляет [динамическую навигацию](docs/module-ui-navigation.md)

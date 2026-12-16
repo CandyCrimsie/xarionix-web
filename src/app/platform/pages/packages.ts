@@ -128,7 +128,11 @@ export class PackagesPage {
             <dt>SHA-256 манифеста</dt>
             <dd class="font-mono text-xs break-all">{{ p.manifest_sha256 }}</dd>
             <dt>Интерфейс модуля</dt>
-            <dd>{{ p.module_ui ? 'Декларативный V1' : 'Не объявлен' }}</dd>
+            <dd>
+              {{
+                p.module_ui ? 'Декларативный V1' : p.custom_ui ? 'Исполняемый V1' : 'Не объявлен'
+              }}
+            </dd>
           </dl>
         </section>
         <section class="panel">
@@ -152,6 +156,16 @@ export class PackagesPage {
           }
         </section>
       </div>
+      @if (p.custom_ui; as custom) {
+        <section class="grid gap-2 rounded-xl border p-4 text-sm">
+          <h2 class="font-medium">JavaScript издателя · Bridge V1</h2>
+          <p>
+            Файлов {{ custom.asset_count }} · {{ custom.asset_bytes }} байт ·
+            {{ p.current_trust ? 'Требуется отдельное одобрение' : 'Доверие отозвано' }}
+          </p>
+          <code class="break-all text-xs">{{ custom.sha256 }}</code>
+        </section>
+      }
       @if (p.module_ui; as ui) {
         <section class="panel mt-5">
           <h2>Подписанный интерфейс</h2>

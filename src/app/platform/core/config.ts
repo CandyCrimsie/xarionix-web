@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 
 export interface ConsoleConfig {
   development: boolean;
+  customAssetOrigin?: string;
   erpEnabled?: boolean;
   coreApi: string;
   coreHealth: string;
@@ -16,6 +17,7 @@ export function validateConfig(value: unknown, origin: string): ConsoleConfig {
   const allowed = [
     'development',
     'erpEnabled',
+    'customAssetOrigin',
     'coreApi',
     'coreHealth',
     'issuer',
@@ -35,6 +37,17 @@ export function validateConfig(value: unknown, origin: string): ConsoleConfig {
   )
     throw new Error('Некорректная OIDC-конфигурация');
   const loopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
+  if (v['customAssetOrigin'] !== undefined) {
+    const asset = new URL(String(v['customAssetOrigin']));
+    if (
+      asset.origin !== v['customAssetOrigin'] ||
+      asset.origin === origin ||
+      (asset.protocol !== 'https:' &&
+        !(v['development'] && asset.protocol === 'http:' && loopback(asset.hostname))) ||
+      (!v['development'] && asset.hostname === new URL(origin).hostname)
+    )
+      throw new Error('Требуется отдельный сайт интерфейсов');
+  }
   for (const key of ['coreApi', 'coreHealth', 'issuer']) {
     if (typeof v[key] !== 'string' || !v[key]) throw new Error('Не задан адрес сервиса');
     const url = new URL(v[key] as string, origin);

@@ -26,6 +26,7 @@ import {
   type ModulePage,
   type ModuleUI,
 } from './model';
+import { IsolatedPage } from './isolated-page';
 import { ModuleUIStore } from './store';
 import {
   actionResponse,
@@ -68,7 +69,7 @@ function sameTarget(a: Target | null, b: Target | null): boolean {
 
 @Component({
   selector: 'app-module-ui-page',
-  imports: [UI, ErrorBox, HlmAlertDialogImports],
+  imports: [IsolatedPage, UI, ErrorBox, HlmAlertDialogImports],
   providers: [ICONS],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './page.html',
@@ -108,9 +109,21 @@ export class ModulePageHost {
       const page = module.pages.find((page) => page.id === p.pageId);
       if (!page || (page.type === 'details' ? !p.id || !rowIdentifier.test(p.id) : p.id !== null))
         return null;
+      if (page.type === 'isolated-web-v1')
+        return {
+          company,
+          actor,
+          epoch: this.session.scope.epoch(),
+          module: { ...module, revision: module.customRevision ?? module.revision },
+          page,
+          id: null,
+        };
       return { company, actor, epoch: this.session.scope.epoch(), module, page, id: p.id };
     },
     { equal: sameTarget },
+  );
+  readonly isolated = computed(() =>
+    this.target()?.page.type === 'isolated-web-v1' ? this.target() : null,
   );
   private readonly active = signal<Target | null>(null);
   readonly page = computed(() => (this.active() === this.target() ? this.active()?.page : null));
@@ -209,7 +222,7 @@ export class ModulePageHost {
 
   private load(target: Target | null): void {
     this.clear();
-    if (!target) return;
+    if (!target || target.page.type === 'isolated-web-v1') return;
     this.checking.set(true);
     const { company, module, page } = target;
     this.api

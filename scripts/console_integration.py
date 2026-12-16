@@ -339,6 +339,14 @@ def main():
             "XARIONIX_ADMIN_ACR_VALUES": '["urn:xarionix:mfa"]',
             "XARIONIX_ADMIN_AUTH_MAX_AGE_SECONDS": "900",
         }
+    demo_suffix = uuid.uuid4().hex[:10]
+    if args.module_ui:
+        asset_origin=f"http://127.0.0.1:{core_port}"
+        services["core"]["environment"] |= {
+            "XARIONIX_CUSTOM_ASSET_ORIGIN":asset_origin,
+            "XARIONIX_CUSTOM_WEB_ORIGIN":config["BROWSER_ORIGIN"],
+            "XARIONIX_CUSTOM_MODULES": json.dumps(["demo-business-"+demo_suffix]),
+        }
     services["core"]["build"] = str(core)
     services["core"]["ports"] = [f"127.0.0.1:{core_port}:8000"]
     # Separate trusted executor credentials, never mounted into Angular or used by Core HTTP.
@@ -380,6 +388,8 @@ def main():
     }
     if erp:
         public_config["erpEnabled"] = True
+    if args.module_ui:
+        public_config["customAssetOrigin"]=asset_origin
     public_file = folder / "console-config.json"
     write(public_file, json.dumps(public_config))
     preview = None
@@ -562,7 +572,7 @@ def main():
             from console_module_ui import ModuleUIFixture
 
             ui_fixture = ModuleUIFixture(core, folder, args.runtime_socket, runtime_info["ID"], host_id, run)
-            state["moduleUI"] = ui_fixture.prepare(platform, ROOT / "dist/xarionix-web/browser")
+            state["moduleUI"] = ui_fixture.prepare(platform, ROOT / "dist/xarionix-web/browser", demo_suffix)
             state["moduleUI"]["gateway"] = {
                 "issuer": config["OIDC_ISSUER"], "subject": gateway_subject, "client_id": "console-gateway",
             }
@@ -588,6 +598,10 @@ def main():
             stderr=subprocess.DEVNULL,
         )
         wait_for(config["BROWSER_ORIGIN"] + "/console-config.json", timeout=30)
+        if os.environ.get("CI") == "true":
+            # Aggregate only. No mount paths, usernames, container names or environment.
+            sizes = run(["docker", "system", "df", "--format", "{{.Type}} {{.Size}}"], timeout=120)
+            print("Docker usage at browser readiness", sizes.decode().strip(), flush=True)
         if args.keep:
             print(
                 "Isolated preview ready. Private state file: " + str(state_file),

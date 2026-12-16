@@ -65,9 +65,9 @@ Core identity/membership и bindings, возвращает прежние `user`
 
 ## Межрепозиторный CI
 
-После самостоятельного commit/push задайте GitLab variables:
+После публикации проверенных серверных версий обновите обе строки export в console:integration файла .gitlab-ci.yml вместе со снимком OpenAPI. Они имеют приоритет над прежними переменными проекта.
 
-- `CONSOLE_CORE_REF` — полный проверенный 40-символьный SHA Core 6B.
+- `CONSOLE_CORE_REF` — полный проверенный 40-символьный SHA Core 6C.2.
 - `CONSOLE_ERP_REF` — полный проверенный 40-символьный SHA ERP OIDC bridge.
 
 Job не использует mutable `main` или старые baseline commits. Для Web job token

@@ -114,6 +114,9 @@ console:integration:
   before_script:
     - apk add --no-cache python3 git
   script:
+    # Reviewed together with the OpenAPI snapshot. Do not inherit stale project pins.
+    - export CONSOLE_CORE_REF=f9eaa92103bbe349be4355c8f6bc501e30f0dde2
+    - export CONSOLE_ERP_REF=52541b209c1605b4f53458bdf5a4691a6ebbcdd2
     - sh scripts/console-ci-checkout.sh
     - python3 -u scripts/console_ci.py --core .console-core --erp .console-erp
   artifacts:

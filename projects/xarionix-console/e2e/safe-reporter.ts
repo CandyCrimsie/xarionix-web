@@ -22,7 +22,13 @@ export default class SafeReporter implements Reporter {
       const location = result.errors
         .map((error) => error.stack ?? '')
         .join('\n')
-        .match(/console\.e2e\.ts:\d+:\d+/)?.[0];
+        .match(/console\.e2e\.ts:\d+:\d+/g)
+        ?.slice(0, 4)
+        .join(', ');
+      const status = result.errors
+        .map((error) => error.message?.match(/returned HTTP ([1-5]\d{2})/)?.[1])
+        .find(Boolean);
+      if (status) process.stdout.write(`API status: ${status}\n`);
       if (location) process.stdout.write(`Failure location: ${location}\n`);
     }
   }

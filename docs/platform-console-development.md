@@ -59,7 +59,7 @@ Preflight отвергает Core-stack daemon, непустой/shared daemon �
 
 `console:integration` использует существующий Docker executor tag `debian` и закреплённый rootless DinD image, аналогичный Core. Нужны TLS volume `/certs/client`, narrowly allowed privileged **service**, BuildKit, достаточные RAM/disk/time. Отсутствие Runner/daemon — видимый pending/failure; молчаливых skip/allow_failure нет.
 
-В Core GitLab project разрешить job token **Web project** в inbound allowlist для read repository. Token не хранится в Git и не передаётся controller. `CONSOLE_CORE_REF` по умолчанию — audited commit `c6ab577...`; смена требует contract review и regeneration. URL строится из стандартных `CI_SERVER_URL` / `CI_PROJECT_NAMESPACE`; нет привязки к локальному Netbird hostname.
+В Core GitLab project разрешить job token **Web project** в inbound allowlist для read repository. Token не хранится в Git и не передаётся controller. `CONSOLE_CORE_REF` закреплён в .gitlab-ci.yml; смена требует contract review и regeneration. URL строится из стандартных `CI_SERVER_URL` / `CI_PROJECT_NAMESPACE`; нет привязки к локальному Netbird hostname.
 
 В GitLab 19.5: **Core → Settings → CI/CD → Job token permissions → Add → Group or project → `xarionix/xarionix-web` → Fine-grained permissions → Repositories: Read**. Остальные resource scopes оставить `None`; Git push не включать. Добавляется конкретный Web project, не вся группа. Пользователь, запустивший pipeline, также должен иметь доступ к Core. Если clone завершается `Authentication by CI/CD job token not allowed ... 403`, тесты ещё не начинались: исправляется inbound allowlist целевого **Core**, а не регистрация Runner или постоянный PAT. [Официальный контракт GitLab](https://docs.gitlab.com/ci/jobs/ci_job_token/).
 

@@ -381,6 +381,29 @@
         "title": "BindInstance",
         "type": "object"
       },
+      "Catalog": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/IsolatedModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_id",
+          "modules"
+        ],
+        "title": "Catalog",
+        "type": "object"
+      },
       "CheckInView": {
         "additionalProperties": false,
         "properties": {
@@ -789,6 +812,43 @@
           "request_id"
         ],
         "title": "Correlation",
+        "type": "object"
+      },
+      "CustomPage": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "permission": {
+            "maxLength": 120,
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_.]*\\.[a-z][a-z0-9_]*$",
+            "title": "Permission",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "permission",
+          "operations"
+        ],
+        "title": "CustomPage",
         "type": "object"
       },
       "EmployeeCreate": {
@@ -1626,6 +1686,133 @@
         "title": "InvitationView",
         "type": "object"
       },
+      "Invoke": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "operation": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Operation",
+            "type": "string"
+          },
+          "prepare": {
+            "default": false,
+            "title": "Prepare",
+            "type": "boolean"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{43}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof"
+          },
+          "request_id": {
+            "pattern": "^[a-zA-Z0-9_-]{16,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "session": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "operation",
+          "request_id",
+          "body"
+        ],
+        "title": "Invoke",
+        "type": "object"
+      },
+      "IsolatedModule": {
+        "additionalProperties": false,
+        "properties": {
+          "bridge_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Bridge Version",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "module_id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9_]{1,39}$",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "navigation": {
+            "items": {
+              "$ref": "#/components/schemas/Navigation"
+            },
+            "title": "Navigation",
+            "type": "array"
+          },
+          "package_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Package Sha256",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/CustomPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "runtime": {
+            "const": "isolated-web-v1",
+            "default": "isolated-web-v1",
+            "title": "Runtime",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "module_id",
+          "namespace",
+          "package_sha256",
+          "revision",
+          "groups",
+          "navigation",
+          "pages"
+        ],
+        "title": "IsolatedModule",
+        "type": "object"
+      },
       "KeyCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1707,6 +1894,21 @@
           "revoked_at"
         ],
         "title": "KeyView",
+        "type": "object"
+      },
+      "Launch": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "Launch",
         "type": "object"
       },
       "MemberPatch": {
@@ -1965,6 +2167,42 @@
           "permission"
         ],
         "title": "Navigation",
+        "type": "object"
+      },
+      "Operation": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effect": {
+            "enum": [
+              "read",
+              "write",
+              "destructive"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "effect"
+        ],
+        "title": "Operation",
         "type": "object"
       },
       "OwnershipTransfer": {
@@ -2698,6 +2936,33 @@
         "title": "PermissionView",
         "type": "object"
       },
+      "PlanApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "custom_ui_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Ui Sha256"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest"
+        ],
+        "title": "PlanApproval",
+        "type": "object"
+      },
       "PlanDigest": {
         "additionalProperties": false,
         "properties": {
@@ -2968,6 +3233,21 @@
           "success"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "Reference": {
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "title": "Reference",
         "type": "object"
       },
       "RequestView": {
@@ -6061,6 +6341,176 @@
         "summary": "Transfer Owner"
       }
     },
+    "/api/v1/companies/{company_id}/ui/frames/close": {
+      "post": {
+        "operationId": "close_api_v1_companies__company_id__ui_frames_close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Close Api V1 Companies  Company Id  Ui Frames Close Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close",
+        "tags": [
+          "module-ui"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/ui/frames/invoke": {
+      "post": {
+        "operationId": "invoke_api_v1_companies__company_id__ui_frames_invoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Invoke"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Invoke Api V1 Companies  Company Id  Ui Frames Invoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invoke",
+        "tags": [
+          "module-ui"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/ui/isolated": {
+      "get": {
+        "operationId": "isolated_navigation_api_v1_companies__company_id__ui_isolated_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Isolated Navigation",
+        "tags": [
+          "module-ui"
+        ]
+      }
+    },
     "/api/v1/companies/{company_id}/ui/modules/{module_id}/pages/{page_id}": {
       "get": {
         "operationId": "page_api_v1_companies__company_id__ui_modules__module_id__pages__page_id__get",
@@ -6126,6 +6576,88 @@
           }
         ],
         "summary": "Page",
+        "tags": [
+          "module-ui"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/ui/modules/{module_id}/pages/{page_id}/sessions": {
+      "post": {
+        "operationId": "launch_api_v1_companies__company_id__ui_modules__module_id__pages__page_id__sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9-]{0,62}$",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9-]{0,62}$",
+              "title": "Page Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Launch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Launch Api V1 Companies  Company Id  Ui Modules  Module Id  Pages  Page Id  Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch",
         "tags": [
           "module-ui"
         ]
@@ -8566,7 +9098,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlanDigest"
+                "$ref": "#/components/schemas/PlanApproval"
               }
             }
           },

@@ -149,6 +149,28 @@ export class InstallationsPage {
           }
         </section>
       </div>
+      @if (i.custom_ui_state; as custom) {
+        <p class="text-sm">
+          Исполняемый интерфейс ·
+          @switch (custom) {
+            @case ('approved') {
+              Одобрен и доступен
+            }
+            @case ('revoked') {
+              Доверие отозвано
+            }
+            @case ('unsupported') {
+              Не разрешён конфигурацией
+            }
+            @case ('disabled') {
+              Выключен
+            }
+            @case ('unavailable') {
+              Среда недоступна
+            }
+          }
+        </p>
+      }
       @if (i.module_ui; as ui) {
         <section class="panel mt-5">
           <h2>Интерфейс модуля</h2>

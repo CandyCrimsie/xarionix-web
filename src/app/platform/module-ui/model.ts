@@ -51,12 +51,18 @@ export interface ModuleAction {
   confirmation: 'none' | 'required';
   on_success: 'refresh' | 'stay';
 }
+export interface FrameOperation {
+  id: string;
+  effect: 'read' | 'write' | 'destructive';
+  confirmation: LocalText | null;
+}
 export interface ModulePage {
+  operations?: FrameOperation[];
   id: string;
   title: LocalText;
   description: LocalText | null;
   permission: string;
-  type: 'table' | 'details' | 'form';
+  type: 'table' | 'details' | 'form' | 'isolated-web-v1';
   source: string | null;
   columns: ModuleColumn[];
   fields: ModuleField[];
@@ -64,6 +70,7 @@ export interface ModulePage {
   details_page: string | null;
 }
 export interface ModuleUI {
+  customRevision?: string;
   schema_version: 1;
   module_id: string;
   namespace: string;
@@ -366,7 +373,68 @@ function parsePage(entry: unknown): ModulePage {
     details_page: row['details_page'] === null ? null : string(row['details_page'], id, 63),
   };
 }
-export function parseCatalog(value: unknown): ModuleCatalog {
+function isolatedPage(entry: unknown): ModulePage {
+  const page = record(entry);
+  closed(page, ['id', 'permission', 'title', 'operations']);
+  const operations = array(page['operations'], 16).map((value): FrameOperation => {
+    const op = record(value);
+    closed(op, ['id', 'effect', 'confirmation']);
+    const effect = op['effect'];
+    if (effect !== 'read' && effect !== 'write' && effect !== 'destructive')
+      throw new Error('module_effect_invalid');
+    return {
+      id: string(op['id'], id, 63),
+      effect,
+      confirmation:
+        effect === 'read' && op['confirmation'] === null ? null : text(op['confirmation']),
+    };
+  });
+  unique(operations);
+  if (!operations.length) throw new Error('module_empty');
+  return {
+    id: string(page['id'], id, 63),
+    permission: string(page['permission'], permission),
+    title: text(page['title']),
+    operations,
+    type: 'isolated-web-v1',
+    description: null,
+    actions: [],
+    fields: [],
+    columns: [],
+    details_page: null,
+    source: null,
+  };
+}
+
+export function mergeCatalog(base: ModuleCatalog, custom: ModuleCatalog): ModuleCatalog {
+  if (base.company_id !== custom.company_id) throw new Error('module_scope');
+  const modules = base.modules.slice();
+  for (const item of custom.modules) {
+    const index = modules.findIndex((m) => m.module_id === item.module_id);
+    if (index === -1) {
+      modules.push(item);
+      continue;
+    }
+    const current = modules[index];
+    if (current.namespace !== item.namespace || current.package_sha256 !== item.package_sha256)
+      throw new Error('module_version');
+    const merged = {
+      ...current,
+      pages: [...current.pages, ...item.pages],
+      groups: [...current.groups, ...item.groups],
+      navigation: [...current.navigation, ...item.navigation],
+      customRevision: item.revision,
+    };
+    unique(merged.pages);
+    unique(merged.groups);
+    unique(merged.navigation);
+    modules[index] = merged;
+  }
+  unique(modules.map((m) => ({ id: m.namespace })));
+  return { ...base, modules };
+}
+
+export function parseCatalog(value: unknown, isolated = false): ModuleCatalog {
   const root = record(value);
   closed(root, ['company_id', 'modules']);
   const modules = array(root['modules'], 128).map((item): ModuleUI => {
@@ -379,7 +447,7 @@ export function parseCatalog(value: unknown): ModuleCatalog {
       'revision',
       'groups',
       'navigation',
-      'slots',
+      ...(isolated ? ['runtime', 'bridge_version'] : ['slots']),
       'pages',
     ]);
     const namespace = string(obj['namespace'], /^[a-z][a-z0-9_]{1,39}$/, 40);
@@ -417,7 +485,9 @@ export function parseCatalog(value: unknown): ModuleCatalog {
         permission: string(row['permission'], permission),
       };
     });
-    const slots = array(obj['slots'], 8).map((entry): ModuleSlot => {
+    if (isolated && (obj['runtime'] !== 'isolated-web-v1' || obj['bridge_version'] !== 1))
+      throw new Error('module_protocol');
+    const slots = array(isolated ? [] : obj['slots'], 8).map((entry): ModuleSlot => {
       const row = record(entry);
       closed(row, ['id', 'slot', 'title', 'icon', 'page', 'permission', 'order']);
       const icon = string(row['icon'], /^lucide[A-Za-z0-9]+$/, 32);
@@ -432,7 +502,7 @@ export function parseCatalog(value: unknown): ModuleCatalog {
         order: order(row['order']),
       };
     });
-    const pages = array(obj['pages'], 48).map(parsePage);
+    const pages = array(obj['pages'], 48).map(isolated ? isolatedPage : parsePage);
     unique(groups);
     unique(navigation);
     unique(slots);

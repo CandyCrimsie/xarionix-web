@@ -1,0 +1,50 @@
+@font-face {
+  font-family: Golos;
+  src: url(golos.ttf) format('truetype');
+  font-display: swap;
+}
+body {
+  margin: 1rem;
+  font:
+    15px Golos,
+    system-ui;
+  color: #192838;
+  background: #fff;
+}
+[data-theme='dark'] body {
+  background: #162230;
+  color: #f1f5f9;
+  color-scheme: dark;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+div,
+article {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+input,
+button {
+  border: 1px solid #718398;
+  border-radius: 0.5rem;
+  padding: 0.6rem;
+  font: inherit;
+}
+button {
+  background: #225984;
+  color: white;
+  cursor: pointer;
+}
+article {
+  justify-content: space-between;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #71839855;
+  overflow-wrap: anywhere;
+}

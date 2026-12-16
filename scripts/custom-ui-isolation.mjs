@@ -58,6 +58,14 @@ async function start(){
  for(const tag of ['img','script','iframe'] as const){
  const node=document.createElement(tag);node.src=external;document.body.appendChild(node);
  }
+ const blockedWorker=await new Promise<boolean>(resolve=>{
+ try {
+ const worker=new Worker(URL.createObjectURL(new Blob(['postMessage(1)'],{type:'text/javascript'})));
+ worker.onmessage=()=>{worker.terminate();resolve(false)};
+ worker.onerror=(e)=>{e.preventDefault();worker.terminate();resolve(true)};
+ } catch {resolve(true)}
+ });
+ result.push(blockedWorker);
  const form=document.createElement('form');form.action=external;document.body.appendChild(form);form.submit();
  result.push(denied(()=>{window.top!.location.href=external}),denied(()=>sessionStorage.length));
  await new Promise<void>(resolve=>{
@@ -191,12 +199,12 @@ void start();`,
       }),
     asset,
   );
-  assert.deepEqual(checks, Array(15).fill(true));
+  assert.deepEqual(checks, Array(16).fill(true));
   assert.equal(page.url(), host + '/');
   assert.equal(page.context().pages().length, 1);
   assert.equal(blocked, 0);
   console.log(
-    'PASS Angular AOT, lazy JS, CSS, font, image, opaque sandbox, DOM/storage, popup, fetch, MessageChannel',
+    'PASS Angular AOT, lazy JS, CSS, font, image, opaque sandbox, DOM/storage, popup, worker, fetch, MessageChannel',
   );
 } finally {
   await browser?.close();

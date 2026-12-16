@@ -1,3 +1,4 @@
+import { Config } from '../core/config';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -111,6 +112,7 @@ describe('authorized generic page and Angular route reuse', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
+        { provide: Config, useValue: { value: { development: true } } },
         provideSpartanHlm(),
         provideRouter([{ path: 'modules/:moduleId/pages/:pageId', component: ModulePageHost }]),
         { provide: Auth, useValue: auth },
@@ -123,6 +125,7 @@ describe('authorized generic page and Angular route reuse', () => {
     api.get.mockReset().mockImplementation((path: string) => {
       const company_id = path.split('/')[2];
       const current = { ...identity, revision };
+      if (path.endsWith('/isolated')) return throwError(() => new Error('offline'));
       if (path.endsWith('/navigation'))
         return of({
           company_id,
@@ -139,6 +142,18 @@ describe('authorized generic page and Angular route reuse', () => {
     choose(company);
     store = TestBed.inject(ModuleUIStore);
     harness = await RouterTestingHarness.create();
+  });
+  it('keeps declarative pages when isolated discovery fails', () => {
+    Object.assign(TestBed.inject(Config).value, {
+      customAssetOrigin: 'https://assets.example.test',
+    });
+    store.refresh();
+    expect(api.get).toHaveBeenCalledWith('/companies/' + company + '/ui/isolated');
+    expect(store.module(identity.module_id)?.pages.map((p) => p.id)).toEqual([
+      'list',
+      'record',
+      'form',
+    ]);
   });
   it('submits the rendered form through its visible Spartan button', async () => {
     pages = [{ ...create, fields: [create.fields[0]] }, list, details];

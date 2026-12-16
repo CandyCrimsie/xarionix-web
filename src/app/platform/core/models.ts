@@ -160,6 +160,7 @@ export interface Package {
   blob_integrity: string;
   created_at: string;
   verified_at: string;
+  custom_ui?: InstallPlanBody['custom_ui'];
   module_ui?: {
     schema_version: 1;
     sha256: string;
@@ -208,10 +209,19 @@ export interface Installation {
   current_trust: boolean;
   runtime: Record<string, unknown>;
   module_ui?: Package['module_ui'];
+  custom_ui_state?: 'revoked' | 'unsupported' | 'disabled' | 'unavailable' | 'approved';
   ui_state?: 'ready' | 'untrusted' | 'disabled' | 'runtime_unavailable';
 }
 export type InstallAction = 'install' | 'enable' | 'disable' | 'update' | 'uninstall' | 'rollback';
 export interface InstallPlanBody {
+  custom_ui?: {
+    sha256: string | null;
+    publisher: string;
+    asset_count: number;
+    asset_bytes: number;
+    operations: Record<string, unknown>;
+    changes: Record<string, unknown>;
+  };
   action: InstallAction;
   module_id: string;
   package_id: UUID;

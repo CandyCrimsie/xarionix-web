@@ -14,13 +14,22 @@ import {
   takeUntil,
   timeout,
 } from 'rxjs';
+import { Config } from '../core/config';
+import { forkJoin, of } from 'rxjs';
 import { CoreApi } from '../core/api';
 import { Session } from '../core/session';
-import { parseCatalog, navigationGroups, workspaceSlots, type ModuleCatalog } from './model';
+import {
+  mergeCatalog,
+  parseCatalog,
+  navigationGroups,
+  workspaceSlots,
+  type ModuleCatalog,
+} from './model';
 
 /** One discovery request per active human scope; never retain an old grant on failure. */
 @Injectable({ providedIn: 'root' })
 export class ModuleUIStore {
+  private readonly config = inject(Config);
   private readonly api = inject(CoreApi);
   private readonly session = inject(Session);
   private readonly document = inject(DOCUMENT);
@@ -65,9 +74,20 @@ export class ModuleUIStore {
         .pipe(
           startWith(null),
           exhaustMap(() =>
-            this.api.get<unknown>(`/companies/${current.companyId}/ui/navigation`).pipe(
+            forkJoin([
+              this.api.get<unknown>(`/companies/${current.companyId}/ui/navigation`),
+              this.config.value.customAssetOrigin
+                ? this.api.get<unknown>(`/companies/${current.companyId}/ui/isolated`).pipe(
+                    timeout(10000),
+                    map((data) => parseCatalog(data, true)),
+                    catchError(() => of(null)),
+                  )
+                : of(null),
+            ]).pipe(
               timeout(15_000),
-              map(parseCatalog),
+              map(([data, isolated]) =>
+                isolated === null ? parseCatalog(data) : mergeCatalog(parseCatalog(data), isolated),
+              ),
               map((catalog) => {
                 if (catalog.company_id !== current.companyId)
                   throw new Error('module_ui_company_mismatch');

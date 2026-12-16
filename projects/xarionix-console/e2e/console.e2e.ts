@@ -211,8 +211,15 @@ test('native module UI uses a signed unknown package and a real private runtime'
       package_id: packageId,
       expected_generation: generation,
     });
-  const apply = async (plan: { id: string; digest: string }) => {
-    await api('POST', `/platform/module-install-plans/${plan.id}/approve`, { digest: plan.digest });
+  const apply = async (plan: {
+    id: string;
+    digest: string;
+    plan: { custom_ui?: { sha256: string | null } };
+  }) => {
+    await api('POST', `/platform/module-install-plans/${plan.id}/approve`, {
+      digest: plan.digest,
+      custom_ui_sha256: plan.plan.custom_ui?.sha256,
+    });
     await signal({ plan_id: plan.id, digest: plan.digest });
   };
   const installation = async (moduleId = business.id) => {
@@ -290,6 +297,9 @@ test('native module UI uses a signed unknown package and a real private runtime'
     await api('POST', `/companies/${companyId}/members/${member.id}/roles`, { role_id: role.id });
     return { member, role };
   };
+  // The platform administrator owns this company but has no business grant yet.
+  const ungranted = await api('GET', `/companies/${company.id}/ui/isolated`);
+  expect(ungranted.modules).toEqual([]);
   let grant = await grantCompany(company.id);
   const companyGrants = [grant.role.id];
   const catalog = await api('GET', `/companies/${company.id}/ui/navigation`);
@@ -298,6 +308,30 @@ test('native module UI uses a signed unknown package and a real private runtime'
   ).toBe(true);
   await page.getByRole('link', { name: 'Компании', exact: true }).first().click();
   await page.getByRole('link', { name: company.name, exact: true }).click();
+  const isolated = await api('GET', `/companies/${company.id}/ui/isolated`);
+  expect(isolated.modules[0]?.pages[0]?.id).toBe('journal');
+  const journal = async (name: string) => {
+    await page.getByRole('link', { name: 'Company journal', exact: true }).click();
+    const frame = page.frameLocator('app-isolated-page iframe');
+    await expect(frame.getByRole('button', { name: 'Создать' })).toBeEnabled();
+    expect(
+      await frame
+        .locator('header')
+        .evaluate(async () =>
+          (await document.fonts.load('15px Golos')).some((font) => font.status === 'loaded'),
+        ),
+    ).toBe(true);
+    await frame.getByLabel('Название').fill(name);
+    await frame.getByRole('button', { name: 'Создать' }).click();
+    await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
+    await expect(frame.getByText(name, { exact: true })).toBeVisible();
+  };
+  await journal('Журнал A');
+  fs.mkdirSync('reports/console-screenshots', { recursive: true });
+  await page.locator('app-isolated-page iframe').screenshot({
+    path: 'reports/console-screenshots/custom-journal.png',
+    animations: 'disabled',
+  });
   await page.getByRole('link', { name: 'New record', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'New record' })).toBeVisible();
   await page.locator('#module-field-name').fill('Проверка сохранения');
@@ -310,7 +344,11 @@ test('native module UI uses a signed unknown package and a real private runtime'
   await page.getByRole('link', { name: 'Records', exact: true }).click();
   await expect(page.getByText('Проверка сохранения')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Открыть' }).first()).toBeVisible();
-  await page.getByRole('link', { name: 'Открыть' }).first().click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Проверка сохранения' })
+    .getByRole('link', { name: 'Открыть' })
+    .click();
   await expect(page.getByText('Проверка сохранения')).toBeVisible();
   const companyB = await api('POST', '/companies', {
     name: 'Вторая компания UI',
@@ -328,6 +366,8 @@ test('native module UI uses a signed unknown package and a real private runtime'
     'href',
     new RegExp(`company=${companyB.id}$`),
   );
+  await journal('Журнал B');
+  await expect(page.frameLocator('app-isolated-page iframe').getByText('Журнал A')).toHaveCount(0);
   await page.getByRole('link', { name: 'New record', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'New record' })).toBeVisible();
   await page.locator('#module-field-name').fill('Изолированная запись B');
@@ -350,9 +390,54 @@ test('native module UI uses a signed unknown package and a real private runtime'
   await page.getByRole('link', { name: 'Records', exact: true }).click();
   await expect(page.getByText('Проверка сохранения')).toBeVisible();
   await expect(page.getByText('Изолированная запись B')).toHaveCount(0);
+  await expect(page.getByText('Журнал A')).toBeVisible();
   await deploy('restart');
   await page.getByRole('button', { name: 'Обновить', exact: true }).click();
   await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  await expect(page.getByText('Журнал A')).toBeVisible();
+  await expect(page.getByText('Журнал B')).toHaveCount(0);
+  const openJournal = async () => {
+    const currentCatalog = await api('GET', `/companies/${company.id}/ui/isolated`);
+    return api(
+      'POST',
+      `/companies/${company.id}/ui/modules/${business.id}/pages/journal/sessions`,
+      { revision: currentCatalog.modules[0].revision },
+    );
+  };
+  const denied = async (
+    session: string,
+    companyId: string,
+    operation = 'items-read',
+    body = {},
+  ) => {
+    const response = await page.request.post(
+      state.coreUrl + `/api/v1/companies/${companyId}/ui/frames/invoke`,
+      {
+        headers: { Authorization: token },
+        data: { session, operation, body, request_id: randomUUID() },
+      },
+    );
+    expect([403, 404, 409]).toContain(response.status());
+  };
+  const oldLaunch = await openJournal();
+  expect((await page.request.head(oldLaunch.entry)).status()).toBe(200);
+  expect((await page.request.get(oldLaunch.entry + '?extra=1')).status()).toBe(404);
+  await denied(oldLaunch.session, companyB.id);
+  const forged = await page.request.post(
+    state.coreUrl + `/api/v1/companies/${company.id}/ui/frames/invoke`,
+    {
+      headers: { Authorization: token },
+      data: {
+        session: oldLaunch.session,
+        operation: 'items-read',
+        body: { company_id: companyB.id },
+        request_id: randomUUID(),
+      },
+    },
+  );
+  expect(forged.status()).toBe(422);
+  await denied(oldLaunch.session, company.id, 'status-read');
+  await denied(oldLaunch.session, company.id, 'items-create', { name: 'Без подтверждения' });
   const upgraded = await api(
     'POST',
     '/platform/packages',
@@ -362,6 +447,8 @@ test('native module UI uses a signed unknown package and a real private runtime'
   const update = await prepare('update', current.generation, upgraded.id);
   expect(update.plan.module_ui.changes.pages.changed).toContain('records-' + fixture.suffix);
   await apply(update);
+  await denied(oldLaunch.session, company.id);
+  expect((await page.request.head(oldLaunch.entry)).status()).toBe(404);
   current = await installation();
   await deploy('upgrade');
   await apply(await prepare('enable', current.generation, upgraded.id));
@@ -373,6 +460,8 @@ test('native module UI uses a signed unknown package and a real private runtime'
     timeout: 60_000,
   });
   await expect(page.getByText('Проверка сохранения')).toBeVisible();
+  const readOnly = await openJournal();
+  await denied(readOnly.session, company.id, 'items-create', { name: 'Отозвано' });
   const rollback = await prepare('rollback', current.generation);
   expect(rollback.plan.module_ui.changes.pages.changed).toContain('records-' + fixture.suffix);
   await apply(rollback);
@@ -442,6 +531,7 @@ test('native module UI uses a signed unknown package and a real private runtime'
   expect(
     finalCatalog.modules.some((item: { module_id: string }) => item.module_id === apiOnly.id),
   ).toBe(false);
+  const activeJournal = await openJournal();
   const assignments = await api(
     'GET',
     `/companies/${company.id}/members/${grant.member.id}/roles?limit=100`,
@@ -453,10 +543,29 @@ test('native module UI uses a signed unknown package and a real private runtime'
         `/companies/${company.id}/members/${grant.member.id}/roles/${assigned.id}`,
       );
   }
+  await denied(activeJournal.session, company.id);
+  const forbidden = await page.request.post(
+    state.coreUrl +
+      `/api/v1/companies/${company.id}/ui/modules/${business.id}/pages/journal/sessions`,
+    { headers: { Authorization: token }, data: { revision: activeJournal.revision } },
+  );
+  expect(forbidden.status()).toBe(404);
+  expect((await page.request.head(activeJournal.entry)).status()).toBe(404);
   await expect(page.getByRole('link', { name: 'New record', exact: true })).toHaveCount(0, {
     timeout: 60_000,
   });
   await expect(page.getByText('Проверка сохранения')).toHaveCount(0);
+  await grantCompany(company.id);
+  const beforeDisable = await openJournal();
+  expect((await page.request.head(beforeDisable.entry)).status()).toBe(200);
+  await apply(await prepare('disable', current.generation));
+  await denied(beforeDisable.session, company.id);
+  expect((await page.request.head(beforeDisable.entry)).status()).toBe(404);
+  await api('POST', `/platform/package-publishers/${publisher.id}/revoke`);
+  const afterRevocation = await api('GET', `/companies/${company.id}/ui/navigation`);
+  expect(
+    afterRevocation.modules.some((m: { module_id: string }) => m.module_id === infrastructure.id),
+  ).toBe(false);
 });
 
 test('real company CRUD, employee, invitation, RBAC role and permission persistence', async ({

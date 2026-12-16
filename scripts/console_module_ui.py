@@ -33,11 +33,12 @@ class ModuleUIFixture:
         self.gateway = None
         self.postgres_image = None
 
-    def prepare(self, platform, root):
+    def prepare(self, platform, root, suffix):
         from stateful_helpers import stateful_package
 
         self.root, self.hash = root, build_id(root)
-        suffix = uuid.uuid4().hex[:10]
+        frontend=self.folder / "journal"
+        self.run(["node","scripts/build-custom.mjs",str(frontend)])
         publisher = "browser-" + suffix
         print("Signed demo build after Web SHA-256 " + self.hash, flush=True)
         self.run([*self.docker, "build", "--tag", self.sidecar, str(self.core / "deploy/module-postgresql")])
@@ -50,7 +51,7 @@ class ModuleUIFixture:
             name = demo if version == "1.1.0" else "upgrade"
             bundle = stateful_package(
                 self.folder / name, platform=platform, publisher=publisher, backend="postgresql",
-                demo=demo, suffix=suffix, version=version, key=key,
+                demo=demo, suffix=suffix, version=version, key=key, frontend=frontend if demo=="business" else None,
             )
             key = key or bundle["path"].parent / "private.key"
             module_id = bundle["manifest"]["module"]["id"]

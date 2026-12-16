@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../core/session';
 import { Clock } from '../core/clock';
@@ -73,6 +73,29 @@ import { Report } from '../shared/report';
           <div class="mt-4"><console-report [value]="p.plan.dependency_graph" /></div>
         </section>
       </div>
+      @if (p.plan.custom_ui; as custom) {
+        <section class="grid gap-3 rounded-xl border p-4 text-sm">
+          <h2 class="font-medium">Исполняемый интерфейс · Bridge V1</h2>
+          <p>
+            Издатель {{ custom.publisher }} · файлов {{ custom.asset_count }} ·
+            {{ custom.asset_bytes }} байт
+          </p>
+          <code class="break-all text-xs">{{ custom.sha256 ?? 'Исполнение отключается' }}</code>
+          <console-report [value]="custom.changes" />
+          <console-report [value]="custom.operations" />
+          @if (custom.sha256 && p.state === 'pending') {
+            <label class="flex items-start gap-2">
+              <hlm-checkbox
+                [checked]="accepted() === p.digest"
+                (checkedChange)="accepted.set($event === true ? p.digest : null)"
+                aria-label="Разрешить исполнение кода издателя"
+              />
+              Разрешаю запуск JavaScript этого издателя и передачу ему разрешённых бизнес-данных.
+              Изоляция не исключает их разглашения.
+            </label>
+          }
+        </section>
+      }
       @if (p.plan.module_ui; as ui) {
         <section class="panel mt-5">
           <h2>Изменения интерфейса модуля</h2>
@@ -135,7 +158,12 @@ import { Report } from '../shared/report';
         @if (p.state === 'pending') {
           <button
             hlmBtn
-            [disabled]="expired() || !p.plan.ready || !!live.error()"
+            [disabled]="
+              expired() ||
+              !p.plan.ready ||
+              !!live.error() ||
+              (!!p.plan.custom_ui?.sha256 && accepted() !== p.digest)
+            "
             (click)="approve(p)"
           >
             Одобрить план
@@ -146,6 +174,7 @@ import { Report } from '../shared/report';
   `,
 })
 export class InstallPlanPage {
+  readonly accepted = signal<string | null>(null);
   readonly session = inject(Session);
   readonly actions = inject(Actions);
   private readonly router = inject(Router);
@@ -183,6 +212,8 @@ export class InstallPlanPage {
     );
   }
   approve(p: InstallPlan): void {
+    const sha = p.plan.custom_ui?.sha256;
+    if (sha && this.accepted() !== p.digest) return;
     if (this.expired() || p.state !== 'pending' || !p.plan.ready) return;
     this.actions.open({
       title: 'Одобрить этот план?',
@@ -192,6 +223,7 @@ export class InstallPlanPage {
       execute: () =>
         this.session.api.post(`/platform/module-install-plans/${p.id}/approve`, {
           digest: p.digest,
+          ...(sha ? { custom_ui_sha256: sha } : {}),
         }),
       done: () => this.live.reload(),
     });
