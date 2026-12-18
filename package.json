@@ -63,6 +63,9 @@
   },
   "overrides": {
     "cross-spawn": "7.1.1",
-    "tar": "8.0.2"
+    "tar": "8.0.2",
+    "@angular/build": {
+      "vite": "7.3.8"
+    }
   }
 }

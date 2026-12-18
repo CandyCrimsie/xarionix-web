@@ -13,6 +13,7 @@ import { firstValueFrom, Subject, takeUntil, timeout } from 'rxjs';
 import { UI } from '../shared/ui';
 import { CoreApi } from '../core/api';
 import { Config } from '../core/config';
+import { coreError } from '../core/errors';
 import { Session } from '../core/session';
 import { locale, type ModuleUI, type ModulePage, type FrameOperation } from './model';
 import { bridge } from './bridge';
@@ -102,11 +103,13 @@ export class IsolatedPage {
             .pipe(timeout(4000))
             .subscribe({ error: () => {} });
       };
+      let operationError: string | null = null;
       const fail = () => {
         if (!closed) {
           close();
           this.error.set(
-            'Сеанс интерфейса прерван. Если вы подтвердили запись, проверьте результат перед повтором.',
+            operationError ??
+              'Сеанс интерфейса прерван. Если вы подтвердили запись, проверьте результат перед повтором.',
           );
         }
       };
@@ -145,7 +148,17 @@ export class IsolatedPage {
           proof = (await post({ ...data, prepare: true })).proof;
           if (!proof || closed) throw Error();
         }
-        return (await post({ ...data, proof })).body;
+        try {
+          return (await post({ ...data, proof })).body;
+        } catch (error) {
+          const failure = coreError(error);
+          operationError =
+            operation.effect !== 'read' &&
+            (failure.status === 0 || /^http_5[0-9]{2}$/.test(failure.code))
+              ? 'Результат операции неизвестен. Проверьте данные перед повтором.'
+              : failure.message;
+          throw error;
+        }
       };
       this.api
         .post<Launch>(

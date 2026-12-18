@@ -7,6 +7,7 @@ export class CoreError extends Error {
     message: string,
     readonly requestId: string | null = null,
     readonly fields: Record<string, string> = {},
+    readonly outcome: 'not_started' | 'unknown' | null = null,
   ) {
     super(message);
   }
@@ -31,7 +32,19 @@ const messages: Record<number, string> = {
   429: 'Слишком много запросов. Повторите позже.',
   503: 'Сервис временно недоступен.',
 };
+const unknownOutcome = 'Результат операции неизвестен. Проверьте данные перед повтором.';
 const codes: Record<string, string> = {
+  gateway_timeout_not_started: 'Операция не началась до истечения времени ожидания.',
+  gateway_agent_disconnected: 'Модуль временно недоступен. Соединение с агентом потеряно.',
+  gateway_capacity_exceeded: 'Модуль занят. Дождитесь окончания других операций.',
+  coordination_unavailable:
+    'Сервис временно недоступен. Откройте страницу заново после восстановления.',
+  coordination_contention:
+    'Сервис занят. Повторно откройте страницу после окончания текущих операций.',
+  frame_expired: 'Сеанс интерфейса истёк. Откройте страницу заново.',
+  frame_lease_expired: 'Сеанс интерфейса прерван. Откройте страницу заново.',
+  frame_revision_changed: 'Версия модуля изменилась. Откройте страницу заново.',
+
   configured_recent_mfa_required:
     'Требуется повторный вход с MFA. После входа заново проверьте план и подтвердите действие.',
   last_owner_required: 'Нельзя удалить или отключить последнего владельца.',
@@ -82,11 +95,21 @@ export function coreError(error: unknown): CoreError {
       }
     }
   const id = error.headers.get('X-Request-ID');
+  const outcome =
+    detail &&
+    typeof detail === 'object' &&
+    'outcome' in detail &&
+    (detail.outcome === 'unknown' || detail.outcome === 'not_started')
+      ? detail.outcome
+      : null;
   return new CoreError(
     error.status,
     code,
-    codes[code] ?? messages[error.status] ?? 'Не удалось выполнить операцию.',
+    outcome === 'unknown'
+      ? unknownOutcome
+      : (codes[code] ?? messages[error.status] ?? 'Не удалось выполнить операцию.'),
     id && /^[A-Za-z0-9_-]{8,64}$/.test(id) ? id : null,
     fields,
+    outcome,
   );
 }

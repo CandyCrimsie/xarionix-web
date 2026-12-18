@@ -4022,6 +4022,18 @@
             "title": "Protocol",
             "type": "string"
           },
+          "renew_session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renew Session Id"
+          },
           "schema_version": {
             "const": 1,
             "default": 1,

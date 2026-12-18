@@ -188,6 +188,7 @@ def main():
     )
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--module-ui", action="store_true", help="Run the real PostgreSQL module browser scenario")
+    parser.add_argument("--web-dist", type=Path, default=ROOT / "dist/xarionix-web/browser")
     parser.add_argument("--erp", type=Path, help="Reviewed ERP checkout with the opt-in OIDC bridge")
     parser.add_argument(
         "--runtime-socket",
@@ -195,6 +196,9 @@ def main():
         help="An explicitly selected EMPTY dedicated rootless daemon; never the Core-stack daemon",
     )
     args = parser.parse_args()
+    web_dist = args.web_dist.resolve()
+    if not (web_dist / "index.html").is_file():
+        parser.error("Build the production Web first, or pass its --web-dist directory")
     if args.module_ui and (not args.runtime_socket or args.smoke or args.keep):
         parser.error("--module-ui requires --runtime-socket and an unattended full scenario")
     core = args.core.resolve()
@@ -262,6 +266,16 @@ def main():
     )
     definition = yaml.safe_load((core / "compose.dev.yaml").read_text())
     services = definition["services"]
+    if "coordination" in services:
+        # Run the candidate on the same shared backend as standalone Core.
+        from scripts.coordination_config import configuration
+        valkey = folder / "valkey.conf"
+        write(valkey, configuration(
+            config["COORDINATION_NAMESPACE"], config["COORDINATION_PASSWORD"],
+            config["COORDINATION_HEALTH_PASSWORD"],
+        ), 0o644)
+        services["coordination"]["volumes"][0]["source"] = str(valkey)
+        services["core"]["environment"]["XARIONIX_CORE_WORKERS"] = "2"
     erp = None
     if args.erp:
         from erp_fixture import ErpFixture
@@ -340,8 +354,10 @@ def main():
             "XARIONIX_ADMIN_AUTH_MAX_AGE_SECONDS": "900",
         }
     demo_suffix = uuid.uuid4().hex[:10]
+    split_workers = args.module_ui and "coordination" in services
+    peer_port = port() if split_workers else core_port
     if args.module_ui:
-        asset_origin=f"http://127.0.0.1:{core_port}"
+        asset_origin=f"http://127.0.0.1:{peer_port}"
         services["core"]["environment"] |= {
             "XARIONIX_CUSTOM_ASSET_ORIGIN":asset_origin,
             "XARIONIX_CUSTOM_WEB_ORIGIN":config["BROWSER_ORIGIN"],
@@ -349,6 +365,17 @@ def main():
         }
     services["core"]["build"] = str(core)
     services["core"]["ports"] = [f"127.0.0.1:{core_port}:8000"]
+    if split_workers:
+        # Force the browser's authenticated APIs onto one process and assets plus
+        # Gateway Agent poll/claim/result onto the other. The catalog/CAS stay shared.
+        services["core"]["environment"]["XARIONIX_CORE_WORKERS"] = "1"
+        services["core"]["environment"]["XARIONIX_DB_CONNECTION_BUDGET"] = "10"
+        peer = copy.deepcopy(services["core"])
+        peer.pop("build")
+        peer["pull_policy"] = "never"
+        peer["ports"] = [f"127.0.0.1:{peer_port}:8000"]
+        peer["depends_on"]["core"] = {"condition": "service_healthy"}
+        services["core-peer"] = peer
     # Separate trusted executor credentials, never mounted into Angular or used by Core HTTP.
     executor_user = "console_installer_" + uuid.uuid4().hex[:8]
     executor_password = secrets.token_hex(32)
@@ -568,11 +595,20 @@ def main():
             "nativeRuntime": bool(runtime_info),
             "erp": {"company_id": erp.company, "user_id": erp.user} if erp else None,
         }
+        if split_workers:
+            def worker_pid(service):
+                container = run(command + ["ps", "-q", service]).decode().strip()
+                output = run(["docker", "inspect", "--format", "{{.State.Pid}}", container]).decode().strip()
+                return int(output)
+
+            primary, assets_and_gateway = worker_pid("core"), worker_pid("core-peer")
+            assert min(primary, assets_and_gateway) > 0 and primary != assets_and_gateway
+            print(f"Native browser workers verified: API PID {primary}, asset/Gateway PID {assets_and_gateway}", flush=True)
         if args.module_ui:
             from console_module_ui import ModuleUIFixture
 
             ui_fixture = ModuleUIFixture(core, folder, args.runtime_socket, runtime_info["ID"], host_id, run)
-            state["moduleUI"] = ui_fixture.prepare(platform, ROOT / "dist/xarionix-web/browser", demo_suffix)
+            state["moduleUI"] = ui_fixture.prepare(platform, web_dist, demo_suffix)
             state["moduleUI"]["gateway"] = {
                 "issuer": config["OIDC_ISSUER"], "subject": gateway_subject, "client_id": "console-gateway",
             }
@@ -584,7 +620,7 @@ def main():
                 "node",
                 "scripts/console-preview.mjs",
                 "--root",
-                "dist/xarionix-web/browser",
+                str(web_dist),
                 "--config",
                 str(public_file),
                 "--core",
@@ -664,7 +700,7 @@ def main():
                         stderr=subprocess.DEVNULL,
                     )
                     if ui_fixture:
-                        ui_fixture.start_gateway(config, gateway_secret)
+                        ui_fixture.start_gateway(config | {"PUBLIC_URL": f"http://localhost:{peer_port}"}, gateway_secret)
                     write(message.with_suffix(".done"), "started")
                     continue
                 plan_id = str(uuid.UUID(value["plan_id"]))
